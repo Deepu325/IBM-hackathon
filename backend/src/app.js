@@ -1,26 +1,33 @@
-const express = require('express');
-const cors = require('cors');
-const analyzeRoutes = require('./routes/analyzeRoutes');
-const ticketRoutes = require('./routes/ticketRoutes');
-const connectDB = require('./config/db');
+/**
+ * Express App Configuration
+ * Pure setup – no business logic, no routes defined here.
+ * Middleware → Routes → Error handler.
+ */
 
-// Initialize the Express app
+const express            = require('express');
+const cors               = require('cors');
+const routes             = require('./routes');
+const { errorMiddleware } = require('./middleware/error.middleware');
+const connectDB          = require('./config/db');
+
 const app = express();
 
-// Connect to MongoDB safely
+// ── Database (non-blocking – server starts regardless) ───────────────────────
 connectDB();
 
-// Fast-execution middlewares
-app.use(express.json()); // Parse JSON bodies
-app.use(cors()); // Enable CORS for front-end integration
+// ── Core Middleware ───────────────────────────────────────────────────────────
+app.use(express.json());
+app.use(cors());
 
-// Cold Start Mitigation Endpoint
-// Allows frontend to wake up the server pre-emptively on load
-app.get('/api/ping', (req, res) => res.status(200).json({ status: "ok" }));
-app.get('/health', (req, res) => res.status(200).json({ status: 'ok', up: true }));
+// ── Liveness probe ────────────────────────────────────────────────────────────
+app.get('/health', (req, res) =>
+  res.status(200).json({ status: 'ok', uptime: process.uptime() })
+);
 
-// Core API routes
-app.use('/api', analyzeRoutes); // Encompasses rate-limited /api/analyze
-app.use('/api/tickets', ticketRoutes); // /api/tickets and /api/tickets/:id/resolve
+// ── API Routes ────────────────────────────────────────────────────────────────
+app.use('/api', routes);
+
+// ── Global Error Handler (must be LAST) ──────────────────────────────────────
+app.use(errorMiddleware);
 
 module.exports = app;

@@ -1,13 +1,21 @@
+/**
+ * Database Connection
+ * Connects to MongoDB. Never crashes the server on connection failure.
+ * The app continues running and uses in-memory state as fallback.
+ */
+
 const mongoose = require('mongoose');
+const env      = require('./env');
+const logger   = require('../utils/logger');
 
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/echodesk');
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`Error connecting to MongoDB: ${error.message}`);
-    // Keep running - Hackathon safe. Do not process.exit(1);
-    console.log("Running without database strictly for fallback mode.");
+    const conn = await mongoose.connect(env.MONGO_URI);
+    logger.success(`MongoDB connected: ${conn.connection.host}`);
+  } catch (err) {
+    logger.error(`MongoDB connection failed: ${err.message}`);
+    logger.warn('Running in degraded mode (no DB persistence). Fallbacks active.');
+    // Do NOT process.exit() – demo must continue regardless of DB state
   }
 };
 
