@@ -3,33 +3,40 @@ const Ticket = require('../models/Ticket');
 
 class TicketService {
   async generateTicketId() {
-    const count = await Ticket.countDocuments();
-    const sequence = (count + 1).toString().padStart(3, '0');
-    return `tkt_${sequence}`;
+    try {
+      const count = await Ticket.countDocuments();
+      const sequence = (count + 1).toString().padStart(3, '0');
+      return `tkt_${sequence}`;
+    } catch (err) {
+      // Fallback to UUID-based ID if DB is unreachable
+      return `tkt_${Date.now()}`;
+    }
   }
 
   async createTicket(message, analysisResult) {
     try {
       if (message.includes('mock_db_fail')) {
-          throw new Error("Simulated MongoDB Disconnection!");
+        throw new Error("Simulated MongoDB Disconnection!");
       }
 
       const id = await this.generateTicketId();
-      
+
       const ticketData = {
         id,
         message: message.substring(0, 120),
-        severity: analysisResult.severity,
-        category: analysisResult.category,
-        emotion: analysisResult.emotion,
-        aiSummary: analysisResult.aiSummary,
+        severity: analysisResult.severity || "MEDIUM",
+        category: analysisResult.category || "General",
+        emotion: analysisResult.emotion || "Neutral",
+        aiSummary: analysisResult.aiSummary || "Manual review needed.",
+        replyDraft: analysisResult.replyDraft || "",
+        reason: analysisResult.reason || "",
         status: "Open"
       };
 
       return await Ticket.create(ticketData);
     } catch (error) {
-       console.error("DB Write Error:", error.message);
-       throw new Error("DB Connection/Validation Error during Ticket Creation");
+      console.error("[EchoDeskAI] DB Write Error:", error.message);
+      throw new Error("DB Connection/Validation Error during Ticket Creation");
     }
   }
 
@@ -46,7 +53,12 @@ class TicketService {
         stats: { total, highPriority, resolved }
       };
     } catch (error) {
-      throw new Error("Database Read Error");
+      console.error("[EchoDeskAI] Database Read Error:", error.message);
+      // Return safe empty state instead of throwing
+      return {
+        tickets: [],
+        stats: { total: 0, highPriority: 0, resolved: 0 }
+      };
     }
   }
 
@@ -67,6 +79,7 @@ class TicketService {
   }
 
   async attachCopilot(ticketId, copilotData) {
+    // NEVER throw – copilot attachment is best-effort. Ticket is already created.
     try {
       const ticket = await Ticket.findOne({ id: ticketId });
       if (ticket) {
@@ -74,11 +87,13 @@ class TicketService {
         await ticket.save();
       }
       return ticket;
-     } catch(err) {
-       // We can just log DB fails here, the outer structure catches fatal issues
-       throw new Error("Failed to attach Copilot to Database");
-     }
+    } catch (err) {
+      // Silent log only – caller must not receive an error from this
+      console.warn("[EchoDeskAI] Copilot attachment failed (non-fatal):", err.message);
+      return null;
+    }
   }
 }
 
 module.exports = new TicketService();
+

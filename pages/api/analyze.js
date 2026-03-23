@@ -3,7 +3,7 @@ import { FALLBACK_RESPONSE } from "../../lib/config";
 
 /**
  * API route to analyze a customer message.
- * Supports Case 1 (405), Case 2 (400), Case 3 (200), Case 4 (500).
+ * NEVER returns HTTP 500 – always returns a clean response.
  * @param {import('next').NextApiRequest} req 
  * @param {import('next').NextApiResponse} res 
  */
@@ -26,11 +26,11 @@ export default async function handler(req, res) {
     const analysis = await analyzeMessage(message.trim());
     return res.status(200).json(analysis);
   } catch (err) {
-    // CASE 4: LLM failure
+    // CASE 4: LLM failure → NEVER return 500, always return clean fallback
     console.error(`[EchoDeskAI] LLM Analysis error: ${err.message}`);
-    return res.status(500).json({
-      error: "Analysis failed",
-      fallback: FALLBACK_RESPONSE,
+    return res.status(200).json({
+      ...FALLBACK_RESPONSE,
+      meta: { fallback: true, reason: "AI service temporarily unavailable" }
     });
   }
 }

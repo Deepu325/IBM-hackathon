@@ -17,12 +17,12 @@ const analyze = async (req, res) => {
     if (!message || typeof message !== 'string' || message.trim().length === 0 || message.length > 500) {
       return res.status(400).json({ error: "Invalid message input" });
     }
-    
+
     // Sanitize
     message = message.trim();
 
     let analysis;
-    // 2. Execute LLM with SLA Protection
+    // 2. Execute LLM with SLA Protection (4-second hard limit)
     try {
       analysis = await Promise.race([
         llmService.analyzeMessage(message),
@@ -38,12 +38,12 @@ const analyze = async (req, res) => {
       return res.status(200).json(getFallbackResponse(message));
     }
 
-    // 3. Execute Deflection (SYNC ONLY)
+    // 3. Execute Deflection (SYNC ONLY – no async delay)
     const deflection = checkDeflection(analysis);
 
     // 4. Branch Logic
 
-    // IF deflected = true:
+    // IF deflected = true (isL1 && LOW severity):
     if (deflection.deflected === true) {
       return res.status(200).json({
         deflected: true,
@@ -52,15 +52,27 @@ const analyze = async (req, res) => {
       });
     }
 
-    // IF deflected = false:
-    // Execute Database and Copilot generation safely
-    const ticketDoc = await ticketService.createTicket(message, analysis);
-    const copilot = await copilotService.generateCopilotSuggestions(ticketDoc, analysis);
-    
-    // Attempt attachment to DB. 
-    await ticketService.attachCopilot(ticketDoc.id, copilot);
+    // IF deflected = false → create ticket
+    let ticketDoc;
+    try {
+      ticketDoc = await ticketService.createTicket(message, analysis);
+    } catch (dbErr) {
+      // DB write failed – return fallback with context
+      console.error(`[EchoDeskAI] Ticket creation failed: ${dbErr.message}`);
+      return res.status(200).json(getFallbackResponse(message));
+    }
 
-    // Format final structure mapped to prompt requirements: ticket variable name
+    // Generate copilot suggestions
+    const copilot = await copilotService.generateCopilotSuggestions(ticketDoc, analysis);
+
+    // Attach copilot to DB (best-effort – never blocks response)
+    try {
+      await ticketService.attachCopilot(ticketDoc.id, copilot);
+    } catch (copilotErr) {
+      console.warn(`[EchoDeskAI] Copilot attach skipped: ${copilotErr.message}`);
+    }
+
+    // Format final structure
     const ticket = {
       id: ticketDoc.id,
       message: ticketDoc.message,
@@ -80,7 +92,7 @@ const analyze = async (req, res) => {
     });
 
   } catch (criticalError) {
-    // Ultimate Fail-Safe (DB Disconnection / Hard Errors)
+    // Ultimate Fail-Safe (Hard Errors / Unhandled exceptions)
     console.error(`[DB or Hard Fault CATCH] Flow routed to Fallback: ${criticalError.message}`);
     const msgFallback = req.body && req.body.message ? String(req.body.message) : "Unknown message";
     return res.status(200).json(getFallbackResponse(msgFallback));
@@ -88,3 +100,4 @@ const analyze = async (req, res) => {
 };
 
 module.exports = { analyze };
+

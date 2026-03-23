@@ -14,15 +14,28 @@ const ticketSchema = new mongoose.Schema({
   severity: {
     type: String,
     enum: ["LOW", "MEDIUM", "HIGH"],
-    default: "LOW"
+    default: "MEDIUM"
   },
   category: {
-    type: String
+    type: String,
+    enum: ["Billing", "Technical", "Account", "General"],
+    default: "General"
   },
   emotion: {
-    type: String
+    type: String,
+    enum: ["Calm", "Neutral", "Frustrated", "Angry"],
+    default: "Neutral"
   },
   aiSummary: {
+    type: String
+  },
+  reason: {
+    type: String
+  },
+  replyDraft: {
+    type: String
+  },
+  suggestedAction: {
     type: String
   },
   status: {
@@ -37,3 +50,4 @@ const ticketSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 module.exports = mongoose.model('Ticket', ticketSchema);
+
