@@ -16,6 +16,7 @@ const { buildCopilot }   = require('../ai/copilot.service');
 const { createTicket, attachCopilot } = require('../ticket/ticket.service');
 const { withTimeout }    = require('../../utils/timeout');
 const { getFallback }    = require('../../utils/fallback');
+const env                = require('../../config/env');
 const logger             = require('../../utils/logger');
 
 // ── Deflection Logic ──────────────────────────────────────────────────────────
@@ -48,7 +49,7 @@ const processMessage = async (message) => {
   // ── STEP 1: LLM with 4-second hard SLA ──────────────────────────────────
   let analysis;
   try {
-    analysis = await withTimeout(analyzeWithLLM(message), 4000);
+    analysis = await withTimeout(analyzeWithLLM(message), env.LLM_TIMEOUT_MS);
     if (!analysis || typeof analysis !== 'object' || !analysis.severity) {
       throw new Error('AI output failed schema validation');
     }

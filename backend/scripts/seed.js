@@ -91,11 +91,12 @@ const seed = async () => {
     console.log('✅ Seeded 4 demo tickets.\n');
 
     console.log('🎯 Demo inputs ready:');
-    console.log('   1. "Where is my refund?"         → HIGH, Angry   → escalated');
-    console.log('   2. "My account is hacked"        → HIGH, Angry   → escalated');
-    console.log('   3. "How to reset password"       → LOW,  isL1    → deflected (no DB hit)');
-    console.log('   4. "Hi"                          → LOW,  isL1    → deflected (no DB hit)');
-    console.log('\n📊 Dashboard shows: 3 open | 2 HIGH priority | 1 resolved\n');
+    console.log('   1. "Where is my refund?"         → HIGH, Angry      → escalated');
+    console.log('   2. "My account is hacked"        → HIGH, Angry      → escalated');
+    console.log('   3. "App crashes on file upload"  → HIGH, Frustrated → escalated');
+    console.log('   4. "How to reset password"       → LOW,  isL1       → deflected (no DB hit)');
+    console.log('   5. "Hi"                          → LOW,  isL1       → deflected (no DB hit)');
+    console.log('\n📊 Dashboard shows: 3 open | 3 HIGH priority | 1 resolved\n');
 
     process.exit(0);
   } catch (err) {

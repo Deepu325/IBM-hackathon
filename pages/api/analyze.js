@@ -1,36 +1,19 @@
-import { analyzeMessage } from "../../lib/llm";
-import { FALLBACK_RESPONSE } from "../../lib/config";
-
 /**
- * API route to analyze a customer message.
- * NEVER returns HTTP 500 – always returns a clean response.
- * @param {import('next').NextApiRequest} req 
- * @param {import('next').NextApiResponse} res 
+ * Thin proxy – no business logic.
+ * Forwards to Express backend: POST /api/analyze
  */
 export default async function handler(req, res) {
-  // CASE 1: Non-POST method
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
-  }
-
-  // CASE 2: Invalid message
-  const body = req.body;
-  const message = body?.message;
-
-  if (!body || typeof message !== "string" || !message.trim()) {
-    return res.status(400).json({ error: "message field is required" });
-  }
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    // CASE 3: Valid message
-    const analysis = await analyzeMessage(message.trim());
-    return res.status(200).json(analysis);
-  } catch (err) {
-    // CASE 4: LLM failure → NEVER return 500, always return clean fallback
-    console.error(`[EchoDeskAI] LLM Analysis error: ${err.message}`);
-    return res.status(200).json({
-      ...FALLBACK_RESPONSE,
-      meta: { fallback: true, reason: "AI service temporarily unavailable" }
+    const response = await fetch(`${process.env.BACKEND_URL}/api/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req.body),
     });
+    const data = await response.json();
+    return res.status(response.status).json(data);
+  } catch (err) {
+    return res.status(502).json({ error: 'Backend unreachable', detail: err.message });
   }
 }

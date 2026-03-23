@@ -8,7 +8,7 @@ const mongoose = require('mongoose');
 const ticketSchema = new mongoose.Schema(
   {
     id:             { type: String, required: true, unique: true, index: true },
-    message:        { type: String, required: true, maxlength: 120 },
+    message:        { type: String, required: true, maxlength: 150 },
     severity:       { type: String, enum: ['LOW', 'MEDIUM', 'HIGH'],                       default: 'MEDIUM' },
     category:       { type: String, enum: ['Billing', 'Technical', 'Account', 'General'],  default: 'General' },
     emotion:        { type: String, enum: ['Calm', 'Neutral', 'Frustrated', 'Angry'],      default: 'Neutral' },

@@ -1,18 +1,15 @@
-import { getStats } from "../../lib/ticketStore";
-
 /**
- * Returns ticket statistics.
- * @param {import('next').NextApiRequest} req 
- * @param {import('next').NextApiResponse} res 
+ * Thin proxy – no business logic.
+ * Forwards to Express backend: GET /api/tickets (stats are embedded in the response)
  */
 export default async function handler(req, res) {
-  const { method } = req;
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-  // GET /api/stats: Return store statistics
-  if (method === "GET") {
-    const stats = await getStats();
-    return res.status(200).json(stats);
+  try {
+    const response = await fetch(`${process.env.BACKEND_URL}/api/tickets`);
+    const data = await response.json();
+    return res.status(response.status).json(data.stats || {});
+  } catch (err) {
+    return res.status(502).json({ error: 'Backend unreachable', detail: err.message });
   }
-
-  return res.status(405).json({ error: "Method not allowed" });
 }

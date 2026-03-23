@@ -1,8 +1,8 @@
-require('dotenv').config();
-const app = require('./src/app');
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-});
+/**
+ * DEPRECATED — Wrong entry point.
+ * The real entry point is: src/server.js
+ * Run with: npm start  (which executes `node src/server.js`)
+ */
+throw new Error(
+  '[EchoDeskAI] Wrong entry point. Run `npm start` or `node src/server.js` from the backend/ directory.'
+);

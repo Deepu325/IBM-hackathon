@@ -4,18 +4,13 @@
  * Controllers call this. Analyze service calls this. Nothing else.
  */
 
+const { v4: uuidv4 } = require('uuid');
 const Ticket = require('./ticket.model');
 const logger = require('../../utils/logger');
 
 // ── ID generation ─────────────────────────────────────────────────────────────
-const generateId = async () => {
-  try {
-    const count = await Ticket.countDocuments();
-    return `tkt_${String(count + 1).padStart(3, '0')}`;
-  } catch {
-    return `tkt_${Date.now()}`; // fallback on DB unreachable
-  }
-};
+// UUID-based: collision-proof under concurrent load and after deletions
+const generateId = () => `tkt_${uuidv4()}`;
 
 // ── Create ─────────────────────────────────────────────────────────────────────
 /**
@@ -28,10 +23,10 @@ const createTicket = async (message, analysis) => {
     throw new Error('Simulated MongoDB disconnection (test hook)');
   }
 
-  const id = await generateId();
+  const id = generateId();
   return await Ticket.create({
     id,
-    message:         message.substring(0, 120),
+    message:         message.substring(0, 150),
     severity:        analysis.severity        || 'MEDIUM',
     category:        analysis.category        || 'General',
     emotion:         analysis.emotion         || 'Neutral',
@@ -69,13 +64,31 @@ const getTickets = async () => {
 /**
  * Resolves a ticket by custom ID.
  * Throws if ticket not found (caller returns 404).
+ * Stats computed via aggregation — no second full-collection fetch.
  */
 const resolveTicket = async (id) => {
-  const ticket = await Ticket.findOne({ id });
+  const ticket = await Ticket.findOneAndUpdate(
+    { id },
+    { status: 'Resolved' },
+    { new: true }
+  );
   if (!ticket) throw new Error('Ticket not found');
-  ticket.status = 'Resolved';
-  await ticket.save();
-  const { stats } = await getTickets();
+
+  const [agg] = await Ticket.aggregate([
+    {
+      $facet: {
+        total:        [{ $count: 'n' }],
+        highPriority: [{ $match: { severity: 'HIGH' } }, { $count: 'n' }],
+        resolved:     [{ $match: { status: 'Resolved' } }, { $count: 'n' }],
+      },
+    },
+  ]);
+  const stats = {
+    total:        agg.total[0]?.n        || 0,
+    highPriority: agg.highPriority[0]?.n || 0,
+    resolved:     agg.resolved[0]?.n     || 0,
+  };
+
   return { ticket, stats };
 };
 

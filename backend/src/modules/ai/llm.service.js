@@ -6,7 +6,6 @@
 
 const { OpenAI } = require('openai');
 const env = require('../../config/env');
-const { withTimeout } = require('../../utils/timeout');
 const logger = require('../../utils/logger');
 const { SYSTEM_INSTRUCTION, buildAnalyzePrompt, DEMO_STUBS } = require('./prompt.templates');
 
@@ -36,8 +35,8 @@ const normalize = (raw) => {
 // ── Demo stub lookup ─────────────────────────────────────────────────────────
 const getStub = (message) => {
   const lower = message.toLowerCase();
-  for (const [key, value] of Object.entries(DEMO_STUBS)) {
-    if (lower.includes(key)) return value;
+  for (const { keywords, stub } of DEMO_STUBS) {
+    if (keywords.some((kw) => lower.includes(kw))) return stub;
   }
   return null;
 };
@@ -83,7 +82,7 @@ const analyzeWithLLM = async (message) => {
 
   const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY });
   const response = await openai.chat.completions.create({
-    model: 'gpt-3.5-turbo',
+    model: env.MODEL_NAME,
     messages: [
       { role: 'system', content: SYSTEM_INSTRUCTION },
       { role: 'user',   content: buildAnalyzePrompt(message) },
